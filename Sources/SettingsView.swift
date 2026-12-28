@@ -120,6 +120,7 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 28)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
         .sheet(isPresented: $showingGoals) {
             GoalListView()
@@ -160,6 +161,8 @@ struct SettingsView: View {
         }
         .font(.system(size: 16, weight: .bold, design: .serif))
         .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .onTapGesture { showingGoals = true }
     }
 
     private func goalValue(_ source: Source) -> String {

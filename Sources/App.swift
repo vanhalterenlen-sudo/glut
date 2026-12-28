@@ -17,6 +17,7 @@ struct GlutApp: App {
 struct RootView: View {
     @Environment(Store.self) private var store
     @State private var tab: AppTab = .today
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ZStack {
@@ -37,8 +38,9 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea(edges: .bottom)
-        .task {
-            await store.syncHealthIfNeeded()
+        // Beim Öffnen und bei jeder Rückkehr in die App neu aus Health laden
+        .task(id: phase == .active) {
+            if phase == .active { await store.syncHealthIfNeeded() }
         }
     }
 }
@@ -84,9 +86,11 @@ struct BottomBar: View {
 
 struct AppBackground: View {
     var body: some View {
-        ZStack {
-            Color.black
-
+        // Overlay: die großen Kreise vergrößern das Layout nicht,
+        // und sie wachsen mit der Breite des Handys mit
+        Color.black.overlay {
+          GeometryReader { geo in
+            ZStack {
             Circle()
                 .fill(
                     RadialGradient(
@@ -122,7 +126,12 @@ struct AppBackground: View {
                 .frame(width: 180, height: 320)
                 .blur(radius: 55)
                 .offset(x: 150, y: 330)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .scaleEffect(geo.size.width / 390)
+          }
         }
+        .clipped()
         .ignoresSafeArea()
     }
 }
@@ -270,6 +279,7 @@ struct GoalEditor: View {
 
                 Button("Speichern") {
                     store.upsert(goal)
+                    Task { await store.syncHealthIfNeeded() }
                     dismiss()
                 }
                 .disabled(goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || goal.target <= 0)
