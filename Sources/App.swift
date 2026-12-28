@@ -8,6 +8,7 @@ struct GlutApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .scrollBounceBehavior(.basedOnSize)
                 .environment(store)
                 .preferredColorScheme(.dark)
         }
@@ -37,6 +38,8 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea(edges: .bottom)
+        .scrollDisabled(true)
+        .scrollBounceBehavior(.never)
         .task {
             await store.syncHealthIfNeeded()
         }
@@ -166,13 +169,13 @@ struct TodayView: View {
         ZStack {
             AppBackground()
 
-            ScrollView(showsIndicators: false) {
+            VStack(spacing: 0) {
                 VStack(spacing: 16) {
                     PageTitle(title: "Heute")
                         .padding(.top, 56)
 
                     GlassCard {
-                        VStack(spacing: 16) {
+                        VStack(spacing: 12) {
                             MetricRow(
                                 title: "Noch: \(Int(max(store.remaining(for: .kcal), 0))) kcal",
                                 progress: store.progress(for: .kcal)
@@ -185,10 +188,13 @@ struct TodayView: View {
                     }
 
                     WidgetStack()
-                        .padding(.bottom, 100)
+                        .frame(maxHeight: 300)
                 }
                 .padding(.horizontal, 28)
+
+                Spacer(minLength: 0)
             }
+            .clipped()
         }
         .sheet(item: $editorGoal) { goal in
             GoalEditor(goal: goal)

@@ -125,9 +125,16 @@ final class Store {
 
     func score(_ date: Date) -> Double? {
         guard let day = history[dayKey(date)], !day.isEmpty else { return nil }
-        return day.values
-            .map { min($0.value / max($0.target, 1), 1) }
-            .reduce(0, +) / Double(day.count)
+
+        let trackedGoals = goals.filter { $0.source != .manual && $0.target > 0 }
+        guard !trackedGoals.isEmpty else { return nil }
+
+        let total = trackedGoals.reduce(0.0) { partial, goal in
+            let value = day[goal.id.uuidString]?.value ?? 0
+            return partial + min(max(value / goal.target, 0), 1)
+        }
+
+        return total / Double(trackedGoals.count)
     }
 
     func historyValue(for source: Source, date: Date) -> Double {

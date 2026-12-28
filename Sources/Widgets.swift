@@ -18,39 +18,102 @@ struct WidgetStack: View {
     @State private var drag: CGFloat = 0
     @State private var auswaehlen = false
 
+    private let cardHeight: CGFloat = 310
+
     var body: some View {
         let liste = kacheln(auswahl)
         let aktiv = liste.isEmpty ? 0 : top % liste.count
+
         ZStack {
             if liste.isEmpty {
-                GlassCard { Button("Widgets auswählen") { auswaehlen = true } }
+                GlassCard {
+                    Button("Widgets auswählen") { auswaehlen = true }
+                }
             } else {
-                KachelKarte(kachel: liste[aktiv])
-                    .id(liste[aktiv])
-                    .offset(y: drag)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                // Apple-ähnlicher Smart-Stack:
+                // Die nächste/vorherige Karte liegt bereits unter der aktiven Karte.
+                ForEach(Array(stackIndices(for: liste.count, active: aktiv).enumerated()), id: \.offset) { depth, index in
+                    KachelKarte(kachel: liste[index])
+                        .frame(maxWidth: .infinity)
+                        .scaleEffect(1 - CGFloat(depth) * 0.035)
+                        .offset(
+                            y: stackOffset(depth: depth, direction: dragDirection)
+                            + (depth == 0 ? drag : 0)
+                        )
+                        .opacity(depth == 0 ? 1 : max(0.35, 1 - CGFloat(depth) * 0.25))
+                        .zIndex(Double(liste.count - depth))
+                        .allowsHitTesting(depth == 0)
+                }
             }
         }
+        .frame(height: cardHeight)
+        .contentShape(Rectangle())
         .overlay(alignment: .trailing) {
             VStack(spacing: 5) {
                 ForEach(0..<liste.count, id: \.self) { i in
-                    Circle().fill(.white.opacity(i == aktiv ? 0.9 : 0.35)).frame(width: 6, height: 6)
+                    Circle()
+                        .fill(.white.opacity(i == aktiv ? 0.9 : 0.35))
+                        .frame(width: 6, height: 6)
                 }
             }
             .offset(x: 16)
         }
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 20)
-                .onChanged { drag = max($0.translation.height, 0) * 0.4 }
-                .onEnded { wert in
-                    withAnimation(.spring) {
-                        if wert.translation.height > 60 && !liste.isEmpty { top = (aktiv + 1) % liste.count }
+        .gesture(
+            DragGesture(minimumDistance: 8, coordinateSpace: .local)
+                .onChanged { value in
+                    // Nur vertikale Bewegung zählt – die Karte folgt direkt dem Finger.
+                    guard abs(value.translation.height) >= abs(value.translation.width) else { return }
+                    drag = value.translation.height
+                }
+                .onEnded { value in
+                    guard !liste.isEmpty else { return }
+
+                    let translation = value.translation.height
+                    let velocity = value.predictedEndTranslation.height - translation
+                    let threshold: CGFloat = 55
+
+                    withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.82)) {
+                        if translation < -threshold || velocity < -120 {
+                            // Nach oben = nächste Karte.
+                            top = (aktiv + 1) % liste.count
+                        } else if translation > threshold || velocity > 120 {
+                            // Nach unten = vorherige Karte.
+                            top = (aktiv - 1 + liste.count) % liste.count
+                        }
                         drag = 0
                     }
                 }
         )
-        .onLongPressGesture { auswaehlen = true }
+        .onLongPressGesture(minimumDuration: 0.45) {
+            auswaehlen = true
+        }
         .sheet(isPresented: $auswaehlen) { KachelAuswahl() }
+        .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.82), value: top)
+    }
+
+    private var dragDirection: CGFloat {
+        if drag < -1 { return -1 }
+        if drag > 1 { return 1 }
+        return 0
+    }
+
+    private func stackIndices(for count: Int, active: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        return (0..<min(count, 3)).map { depth in
+            (active + depth) % count
+        }
+    }
+
+    private func stackOffset(depth: Int, direction: CGFloat) -> CGFloat {
+        guard depth > 0 else { return 0 }
+
+        // Während des Ziehens kommt die nächste Karte von unten bzw. die
+        // vorherige Karte von oben sichtbar zum Vorschein.
+        let base = CGFloat(depth) * 10
+        let reveal = direction == 0 ? 0 : min(abs(drag) * 0.16, 22)
+        return direction < 0
+            ? base - reveal
+            : base + reveal
     }
 }
 

@@ -13,8 +13,7 @@ struct SettingsView: View {
             AppBackground()
                 .sheet(isPresented: $showingWidgets) { KachelAuswahl() }
 
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 14) {
                     PageTitle(title: "Einstellungen")
                         .padding(.top, 56)
 
@@ -116,11 +115,13 @@ struct SettingsView: View {
                             .padding(.horizontal, 20)
                     }
 
-                    Color.clear.frame(height: 100)
                 }
                 .padding(.horizontal, 28)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
+        .scrollDisabled(true)
+        .scrollBounceBehavior(.never)
         .sheet(isPresented: $showingGoals) {
             GoalListView()
         }
