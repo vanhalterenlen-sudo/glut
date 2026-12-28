@@ -3,14 +3,8 @@ import SwiftUI
 struct CalendarView: View {
     @Environment(Store.self) private var store
     @State private var month = Date()
-    @State private var selected = Date()
 
-    // Woche beginnt immer am Montag, passend zur Kopfzeile
-    private var calendar: Calendar {
-        var c = Calendar.current
-        c.firstWeekday = 2
-        return c
-    }
+    private var calendar: Calendar { Calendar.current }
 
     var body: some View {
         ZStack {
@@ -57,7 +51,7 @@ struct CalendarView: View {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 12) {
                                 ForEach(Array(dates.enumerated()), id: \.offset) { _, date in
                                     if let date {
-                                        let isToday = calendar.isDate(date, inSameDayAs: selected)
+                                        let isToday = calendar.isDateInToday(date)
                                         Text("\(calendar.component(.day, from: date))")
                                             .font(.system(size: 14, weight: .bold, design: .serif))
                                             .frame(width: 34, height: 34)
@@ -73,8 +67,6 @@ struct CalendarView: View {
                                                     )
                                             )
                                             .frame(maxWidth: .infinity)
-                                            .contentShape(Rectangle())
-                                            .onTapGesture { selected = date }
                                     } else {
                                         Color.clear.frame(height: 34)
                                     }
@@ -92,7 +84,7 @@ struct CalendarView: View {
     }
 
     private var selectedDayCard: some View {
-        let date = selected
+        let date = Date()
         return GlassCard {
             VStack(alignment: .leading, spacing: 14) {
                 Text(date.formatted(.dateTime.day().month(.wide)))
